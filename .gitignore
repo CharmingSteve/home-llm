@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.secrets/
+.cache/
+logs/
+backups/
+*.log
+.DS_Store
+Thumbs.db
