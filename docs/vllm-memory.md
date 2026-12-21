@@ -81,7 +81,7 @@ version, but they are not interchangeable with operating-system paging. Read
 the release notes and command help for the exact pinned image:
 
 ```powershell
-docker run --rm vllm/vllm-openai:v0.11.0 --help
+docker run --rm vllm/vllm-openai:v0.35.0-x86_64-zstd --help
 ```
 
 Prefer reducing context length, quantizing the model, or selecting a smaller

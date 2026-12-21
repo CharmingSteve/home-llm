@@ -27,8 +27,37 @@ To remove containers while preserving model files:
 docker compose down
 ```
 
-Do not use `docker compose down -v` during routine work; it deletes downloaded
-models.
+The visible `models` bind mount is not deleted by `docker compose down -v`.
+Avoid `down -v` during routine work anyway because it removes any unrelated
+Compose-managed volumes.
+
+## Model cache and switching
+
+Pre-download every repository configured in `scripts\download-models.ps1`.
+Files are stored in dedicated `models\inference\<preset>` directories and the
+parent `models` directory is bind-mounted into Docker at `/models`:
+
+```powershell
+.\scripts\download-models.ps1
+```
+
+Use the named preset that selects the repository, tokenizer, context limit, and
+GPU-memory budget together:
+
+```powershell
+.\scripts\switch-model.ps1 -Model coder-abliterated-1.5b
+```
+
+The switch script edits only the ignored `.env`, recreates `vllm`, waits for the
+health check, and verifies the OpenAI model endpoint. Do not edit the running
+container directly. Inspect all cached Hugging Face repositories with:
+
+```powershell
+docker compose run --rm --no-deps --entrypoint huggingface-cli vllm scan-cache
+```
+
+If a model runs out of VRAM, switch to a smaller preset. A stopped model remains
+on disk and has no GPU allocation.
 
 ## Upgrade safely
 
