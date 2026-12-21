@@ -6,5 +6,6 @@
 logs/
 backups/
 *.log
+*.code-workspace
 .DS_Store
 Thumbs.db
