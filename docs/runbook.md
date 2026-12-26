@@ -6,11 +6,24 @@
 .\scripts\up.ps1
 docker compose ps
 docker compose logs --tail 100 -f vllm
+docker compose logs --tail 100 -f vllm-cpu
 ```
 
-The Docker restart policy returns vLLM after Docker Desktop or Windows restarts.
-The service is not immediately ready: wait for its health state to become
-`healthy`.
+To explicitly start both models without the optional LiteLLM profile, run:
+
+```powershell
+docker compose up -d vllm vllm-cpu
+```
+
+The Docker restart policy returns both vLLM services after Docker Desktop or
+Windows restarts. The CPU service is not immediately ready: loading 7.5 GiB of
+BF16 weights through the Windows bind mount can take several minutes. Wait for
+both health states to become `healthy`.
+
+`restart: unless-stopped` restarts an existing container without recreating
+it. A container recreation reloads the same model files and named cache
+volumes, but vLLM may still compile again if the cached artifact is
+incompatible with the model, CPU, image, or current compilation settings.
 
 ## Stop
 
@@ -28,8 +41,18 @@ docker compose down
 ```
 
 The visible `models` bind mount is not deleted by `docker compose down -v`.
-Avoid `down -v` during routine work anyway because it removes any unrelated
-Compose-managed volumes.
+Avoid `down -v` during routine work because it also removes the named
+`vllm-cache` and `vllm-cpu-cache` volumes. Those volumes retain compiled graphs
+and model metadata that make restarts and container recreation faster.
+
+Inspect the host-visible and Docker-persistent stores separately:
+
+```powershell
+Get-ChildItem .\models\inference
+docker volume inspect home-llm_vllm-cache
+docker volume inspect home-llm_vllm-cpu-cache
+docker exec vllm-cpu du -sh /root/.cache/vllm
+```
 
 ## Model cache and switching
 
@@ -39,6 +62,13 @@ parent `models` directory is bind-mounted into Docker at `/models`:
 
 ```powershell
 .\scripts\download-models.ps1
+```
+
+To download only the full-weight uncensored CPU model, while excluding the
+GGUF files in that repository:
+
+```powershell
+.\scripts\download-models.ps1 -Model qwen3-4b-abliterated-v2
 ```
 
 Use the named preset that selects the repository, tokenizer, context limit, and
@@ -55,6 +85,17 @@ container directly. Inspect all cached Hugging Face repositories with:
 ```powershell
 docker compose run --rm --no-deps --entrypoint huggingface-cli vllm scan-cache
 ```
+
+Switch only the CPU service between the faster 4B default and the retained 8B
+quality-first preset:
+
+```powershell
+.\scripts\switch-cpu-model.ps1 -Model qwen3-4b-abliterated-v2
+.\scripts\switch-cpu-model.ps1 -Model qwen3-8b-heretic
+```
+
+This changes only `VLLM_CPU_MODEL` and `VLLM_CPU_TOKENIZER` in the ignored
+`.env`; downloaded weights for the other preset remain on disk.
 
 If a model runs out of VRAM, switch to a smaller preset. A stopped model remains
 on disk and has no GPU allocation.
@@ -82,7 +123,7 @@ on disk and has no GPU allocation.
 
 Set `VLLM_IMAGE` in `.env` to the previous known-good tag and run
 `.\scripts\upgrade.ps1` again. Downloaded model files remain in the named
-volume.
+`models` directory.
 
 ## Common diagnostics
 
@@ -98,10 +139,11 @@ docker stats --no-stream vllm
 Interpret the results in this order:
 
 1. GPU visible in `nvidia-smi`.
-2. Container running.
-3. Localhost endpoint healthy.
-4. LAN address healthy.
-5. Client behavior.
+2. Containers running.
+3. GPU localhost endpoint healthy on 8000.
+4. CPU localhost endpoint healthy on 8001.
+5. GPU LAN address healthy where required.
+6. Client behavior.
 
 This ordering identifies the responsible layer instead of treating every
 failure as “networking.”
@@ -111,3 +153,7 @@ failure as “networking.”
 Git is the source of truth for Compose, scripts, and documentation. The
 Hugging Face cache is reproducible and does not need a Git backup. Protect `.env`
 separately as a secret; do not commit it.
+
+When reproducing the stack on another CPU laptop, copy or re-download
+`models\inference` and `models\huggingface`; do not copy the named Docker cache
+volumes. Let each host build its own host-specific vLLM cache.

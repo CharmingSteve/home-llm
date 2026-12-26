@@ -28,6 +28,7 @@ services:
     gpus: all
     volumes:
       - ./models:/models
+      - vllm-cache:/root/.cache/vllm
     restart: unless-stopped
     healthcheck:
       test:
@@ -39,6 +40,52 @@ services:
       timeout: 5s
       retries: 20
       start_period: 2m
+
+  vllm-cpu:
+    image: ${VLLM_CPU_IMAGE:-vllm/vllm-openai-cpu:v0.35.0-x86_64}
+    container_name: vllm-cpu
+    command:
+      - --model
+      - ${VLLM_CPU_MODEL:-/models/inference/qwen3-4b-abliterated-v2}
+      - --tokenizer
+      - ${VLLM_CPU_TOKENIZER:-/models/inference/qwen3-4b-abliterated-v2}
+      - --dtype
+      - bfloat16
+      - --enforce-eager
+      - --chat-template
+      - /app/config/qwen3-chat-template.jinja
+      - --default-chat-template-kwargs
+      - '{"enable_thinking":false}'
+      - --max-model-len
+      - ${VLLM_CPU_MAX_MODEL_LEN:-4096}
+      - --max-num-seqs
+      - ${VLLM_CPU_MAX_NUM_SEQS:-1}
+      - --block-size
+      - "32"
+      - --kv-cache-memory-bytes
+      - ${VLLM_CPU_KV_CACHE_BYTES:-1073741824}
+    environment:
+      HF_HOME: /models/huggingface
+      VLLM_CPU_NUM_OF_RESERVED_CPU: "1"
+    ports:
+      - "${VLLM_CPU_PORT:-8001}:8000"
+    ipc: host
+    shm_size: 1gb
+    volumes:
+      - ./models:/models
+      - ./config:/app/config:ro
+      - vllm-cpu-cache:/root/.cache/vllm
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 60
+      start_period: 10m
 
   litellm:
     image: ${LITELLM_IMAGE:-ghcr.io/berriai/litellm:main-latest}
@@ -60,3 +107,7 @@ services:
       vllm:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  vllm-cache:
+  vllm-cpu-cache:
