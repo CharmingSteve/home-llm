@@ -46,11 +46,12 @@ services:
     container_name: vllm-cpu
     command:
       - --model
-      - ${VLLM_CPU_MODEL:-/models/inference/qwen3-8b-heretic}
+      - ${VLLM_CPU_MODEL:-/models/inference/qwen3-4b-abliterated-v2}
       - --tokenizer
-      - ${VLLM_CPU_TOKENIZER:-/models/inference/qwen3-8b-heretic}
+      - ${VLLM_CPU_TOKENIZER:-/models/inference/qwen3-4b-abliterated-v2}
       - --dtype
       - bfloat16
+      - --enforce-eager
       - --chat-template
       - /app/config/qwen3-chat-template.jinja
       - --max-model-len

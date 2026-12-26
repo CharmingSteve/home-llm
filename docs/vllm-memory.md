@@ -87,13 +87,18 @@ docker run --rm vllm/vllm-openai:v0.35.0-x86_64-zstd --help
 Prefer reducing context length, quantizing the model, or selecting a smaller
 model over relying on OS swap for inference latency.
 
-## CPU 8B service
+## CPU 4B service
 
-The CPU service loads `saidutta69/Qwen3-8B-heretic` as full BF16 safetensors.
-The weights use approximately 15.3 GiB before Python, runtime, KV-cache, and
-container overhead. It requires the 24 GB WSL allocation currently configured
-on `xps`; it will not fit reliably alongside the GPU service in the previous
-16 GB allocation.
+The CPU service loads
+`huihui-ai/Huihui-Qwen3-4B-abliterated-v2` as full BF16 safetensors.
+The weights use approximately 7.5 GiB before Python, runtime, KV-cache, and
+container overhead. The 24 GB WSL allocation currently configured on `xps`
+provides comfortable headroom alongside the GPU service.
+
+The downloaded 8B Heretic checkpoint remains available at
+`qwen3-8b-heretic`, but its measured interactive generation rate on this host
+was about 0.4 tokens/sec. It is retained as an optional quality comparison, not
+the default CPU preset.
 
 The initial CPU settings reserve:
 

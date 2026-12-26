@@ -14,7 +14,7 @@ The live server was inventoried before this repository was created:
 | GPU vLLM image | `vllm/vllm-openai:v0.35.0-x86_64-zstd` |
 | GPU model | Qwen2.5 Coder 1.5B Instruct Abliterated AWQ |
 | CPU vLLM image | `vllm/vllm-openai-cpu:v0.35.0-x86_64` |
-| CPU model | `saidutta69/Qwen3-8B-heretic`, full BF16 safetensors |
+| CPU model | `huihui-ai/Huihui-Qwen3-4B-abliterated-v2`, full BF16 safetensors |
 | GPU context limit | 2,048 tokens |
 | CPU context limit | 4,096 tokens |
 | GPU memory allocation | 75% of visible GPU memory |
@@ -63,12 +63,33 @@ containers to report `healthy`:
 docker compose ps
 ```
 
-The visible `models` bind mount stores the downloaded weights and Hugging Face
-metadata on the Windows drive. Separate named Docker volumes persist vLLM's
-compiled graph/model metadata caches for the GPU and CPU services. Reboots and
-container recreation therefore do not discard the expensive CPU warmup. Do not
-use `docker compose down -v` during routine maintenance; that command would
-delete those compiled-cache volumes.
+The visible `models` bind mount stores downloaded weights and Hugging Face
+metadata on the Windows drive. Separate named Docker volumes store vLLM's
+compiled graph/model metadata caches for the GPU and CPU services. They survive
+normal Windows restarts, `docker compose stop`, `docker compose down`, and
+container recreation. They are host-local optimization data, not a backup and
+not data to copy between machines. vLLM can discard or fail to load a compiled
+cache after an image, model, CPU, or compilation-setting change; the model
+weights in `models` remain reusable even when a graph must be compiled again.
+Do not use `docker compose down -v` during routine maintenance because it
+deletes the named cache volumes.
+
+## Where data is stored
+
+| Data | Host location on `xps` | Container location | Persistence |
+| --- | --- | --- | --- |
+| Directly loadable models | `C:\Users\rabis\source\home-llm\models\inference` | `/models/inference` | Normal Windows files; survives Docker resets and is Git-ignored |
+| Hugging Face download metadata/cache | `C:\Users\rabis\source\home-llm\models\huggingface` | `/models/huggingface` | Normal Windows files; reusable and reproducible |
+| GPU vLLM compile/model metadata cache | Docker volume `home-llm_vllm-cache` | `/root/.cache/vllm` | Survives normal reboots and container recreation |
+| CPU vLLM compile/model metadata cache | Docker volume `home-llm_vllm-cpu-cache` | `/root/.cache/vllm` | Survives normal reboots and container recreation |
+| Configuration | This Git repository and ignored `.env` | bind mounts / environment | Git tracks public configuration; `.env` stays on each host |
+| Chat template | `config\qwen3-chat-template.jinja` | `/app/config/qwen3-chat-template.jinja` | Git-tracked read-only bind mount |
+
+The weight/model directories are large but portable. They can be copied to
+another machine or downloaded there with the repository script. Docker named
+volumes are engine-internal, machine-specific optimization data and should not
+be moved with the model weights. Back up `.env` separately without committing
+it.
 
 ## Download and switch between models
 
@@ -105,16 +126,33 @@ The CPU-only preset is separate from the switchable GPU presets:
 
 | Preset | Format | Context | Runtime |
 | --- | --- | ---: | --- |
-| `qwen3-8b-heretic` | Full BF16 safetensors | 4,096 | vLLM CPU on port 8001 |
+| `qwen3-4b-abliterated-v2` | Full BF16 safetensors | 4,096 | vLLM CPU on port 8001 |
 
-The Heretic model is deliberately uncensored/decensored. Its directional
-abliteration reduces refusals, and the model has no meaningful post-download
-safety filter. The downloader excludes the GGUF files that coexist in its
-Hugging Face repository:
+The active model is deliberately uncensored/abliterated. It is larger and
+substantially smarter than the 1.5B GPU model, but small enough to retain usable
+CPU generation speed. It has no meaningful post-download safety filter. The
+downloader excludes any non-safetensors artifacts:
 
 ```powershell
-.\scripts\download-models.ps1 -Model qwen3-8b-heretic
+.\scripts\download-models.ps1 -Model qwen3-4b-abliterated-v2
 ```
+
+The separately downloaded `qwen3-8b-heretic` preset is retained for occasional
+quality-first use, but is not the active CPU model. Switch to it explicitly with:
+
+```powershell
+.\scripts\switch-cpu-model.ps1 -Model qwen3-8b-heretic
+```
+
+Switch back to the faster 4B model with:
+
+```powershell
+.\scripts\switch-cpu-model.ps1 -Model qwen3-4b-abliterated-v2
+```
+
+The 8B full-weight checkpoint used
+approximately 17 GiB after runtime overhead and measured about 0.4 tokens/sec
+on this i9-11900H, so it is too slow for the default interactive endpoint.
 
 AWQ presets use regular safetensors and vLLM's normal quantization path.
 GGUF presets are intentionally excluded because they use a different,
@@ -128,7 +166,7 @@ presets with:
 The 4B download is retained for possible future hardware, but
 `switch-model.ps1` rejects it on this host because it leaves no KV-cache blocks.
 Use either 1.5B AWQ preset instead. Only one model is loaded into GPU memory at
-a time. The CPU 8B model is loaded separately and does not replace the GPU
+a time. The CPU 4B model is loaded separately and does not replace the GPU
 model.
 
 ### vLLM flags used by the presets
@@ -147,16 +185,62 @@ when running the downloaded models:
 The 4B preset is tested and blocked because vLLM cannot allocate KV-cache
 blocks on this hardware. That is a hardware limit, not a damaged download.
 
-The CPU service uses BF16 weights, a 4,096-token context, 32-token cache blocks,
-a 1 GiB KV-cache reservation, and one active sequence. It reserves one logical
-CPU for vLLM's serving framework instead of assigning all threads to model
-computation. These settings assume the 24 GB WSL memory and 6 GB WSL swap
-configured on `xps`.
+The CPU service uses 4B BF16 weights, a 4,096-token context, 32-token cache
+blocks, a 1 GiB KV-cache reservation, and one active sequence. It reserves one
+logical CPU for vLLM's serving framework instead of assigning all threads to
+model computation. `--enforce-eager` avoids an 8–10 minute Torch compilation
+phase during startup; this trades some theoretical peak throughput for
+predictable readiness. These settings assume the 24 GB WSL memory and 6 GB WSL
+swap configured on `xps`.
 
-The Heretic repository does not include the Qwen3 chat template in its
+The abliterated repository does not include the Qwen3 chat template in its
 `tokenizer_config.json`. Compose therefore mounts the repository's official
 Qwen3 template and passes it with `--chat-template`, which is required for
 OpenAI-compatible `/v1/chat/completions` requests.
+
+## Add another CPU laptop
+
+Each CPU host runs its own `vllm-cpu` container and owns its own model
+directories plus its own compiled-cache volume. Do not bind-mount weights or
+caches across the network: model loading would become network I/O bound.
+
+1. Use an x86-64 Linux/WSL Docker host with AVX2 at minimum; AVX-512 is
+   recommended. Allocate enough RAM for 7.5 GiB BF16 weights, at least 1 GiB
+   KV cache, Python/runtime overhead, and the operating system. The 4B model is
+   currently configured for the 24 GiB WSL allocation on `xps`; a smaller
+   allocation is possible but should be benchmarked before deployment.
+2. Clone this repository and copy `.env.example` to `.env`.
+3. Keep only the public configuration in Git. Set the host-specific
+   `VLLM_CPU_PORT`, RAM context, and optional `HF_TOKEN` in `.env`.
+4. Pull the pinned CPU image and download only the safetensors model:
+
+   ```powershell
+   docker pull vllm/vllm-openai-cpu:v0.35.0-x86_64
+   .\scripts\download-models.ps1 -Model qwen3-4b-abliterated-v2
+   ```
+
+5. On a CPU-only machine, start only the CPU service:
+
+   ```powershell
+   docker compose up -d vllm-cpu
+   ```
+
+6. Wait for the first load/compile and verify it:
+
+   ```powershell
+   docker compose ps
+   Invoke-RestMethod http://127.0.0.1:8001/health
+   Invoke-RestMethod http://127.0.0.1:8001/v1/models
+   ```
+
+7. Keep the CPU port on loopback unless authentication and LAN firewall policy
+   are deliberately added. A higher-level gateway such as LiteLLM can route
+   applications to multiple hosts after each endpoint is healthy and secured.
+
+The model files are reusable across hosts if copied to the same relative
+`models\inference\qwen3-4b-abliterated-v2` path. The `home-llm_vllm-cpu-cache` volume
+must be regenerated separately on every host; that cache is tied to the CPU,
+image, architecture, model, and vLLM compilation path.
 
 ## Test the server
 
@@ -219,6 +303,7 @@ the direct CPU endpoint remains on port 8001. See
 | `scripts\health.ps1` | Verify both local vLLM endpoints or selected endpoint overrides. |
 | `scripts\download-models.ps1` | Download configured GPU models and the full-weight CPU model. |
 | `scripts\switch-model.ps1` | Edit `.env`, recreate vLLM with a named model preset, and wait for health. |
+| `scripts\switch-cpu-model.ps1` | Switch the CPU vLLM service between the retained 4B and 8B full-weight presets. |
 | `scripts\upgrade.ps1` | Pull configured images, recreate services, and wait for vLLM health. |
 | `scripts\check-secrets.ps1` | Scan staged Git changes for credential and private-key patterns. |
 | `scripts\install-git-hooks.ps1` | Install the repository pre-commit secret check. |

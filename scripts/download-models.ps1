@@ -3,6 +3,7 @@ param(
         "coder-abliterated-1.5b",
         "josiefied-abliterated-1.5b",
         "llama3.2-abliterated-3b",
+        "qwen3-4b-abliterated-v2",
         "qwen3-8b-heretic",
         "qwen3-heretic-4b",
         "coder-abliterated-0.5b",
@@ -28,6 +29,11 @@ $models = @(
     @{
         Key = "llama3.2-abliterated-3b"
         Model = "RichardErkhov/huihui-ai_-_Llama-3.2-3B-Instruct-abliterated-awq"
+    },
+    @{
+        Key = "qwen3-4b-abliterated-v2"
+        Model = "huihui-ai/Huihui-Qwen3-4B-abliterated-v2"
+        AllowPatterns = @("*.safetensors", "*.json", "*.txt", "*.model", "README.md")
     },
     @{
         Key = "qwen3-8b-heretic"

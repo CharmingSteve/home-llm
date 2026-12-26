@@ -21,7 +21,7 @@ The host address is currently `192.168.88.218`. Reserve this address in the
 router's DHCP configuration if clients must use a stable IP. A stable DNS name
 such as `xps` is preferable, but depends on router or local DNS configuration.
 
-The CPU 8B Heretic endpoint intentionally has reduced refusal behavior and no
+The CPU 4B abliterated endpoint intentionally has reduced refusal behavior and no
 authentication at the vLLM layer. Keeping it on loopback limits it to local
 WSL/Windows clients. Add authentication and a reviewed firewall rule before
 changing its Compose bind for a LAN client.
