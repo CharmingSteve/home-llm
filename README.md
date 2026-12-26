@@ -154,6 +154,19 @@ The 8B full-weight checkpoint used
 approximately 17 GiB after runtime overhead and measured about 0.4 tokens/sec
 on this i9-11900H, so it is too slow for the default interactive endpoint.
 
+Measured on `xps` with both services loaded:
+
+| Runtime | Model | Startup to health | Generation test | Resident RAM |
+| --- | --- | ---: | ---: | ---: |
+| GPU | Josiefied Qwen2.5 1.5B AWQ | existing container stayed healthy | 9 output tokens in 9.7 s | 1.6 GiB |
+| CPU default | Qwen3 4B abliterated BF16 | 92–102 s from recreation | 9 output tokens in 18.5 s | 11.9 GiB |
+| CPU optional | Qwen3 8B Heretic BF16 | about 20 min with compilation | 20 tokens in 47.8 s | 17–18 GiB |
+
+These are single-request, eager-mode measurements, not idealized benchmark
+numbers. Prompt length, thermals, Windows load, and request concurrency affect
+latency. The CPU route is slower than the small GPU route but returns higher
+quality; it is not a low-latency substitute for a modern GPU.
+
 AWQ presets use regular safetensors and vLLM's normal quantization path.
 GGUF presets are intentionally excluded because they use a different,
 experimental, less optimized vLLM loader. Download one model instead of all
