@@ -6,11 +6,19 @@
 .\scripts\up.ps1
 docker compose ps
 docker compose logs --tail 100 -f vllm
+docker compose logs --tail 100 -f vllm-cpu
 ```
 
-The Docker restart policy returns vLLM after Docker Desktop or Windows restarts.
-The service is not immediately ready: wait for its health state to become
-`healthy`.
+To explicitly start both models without the optional LiteLLM profile, run:
+
+```powershell
+docker compose up -d vllm vllm-cpu
+```
+
+The Docker restart policy returns both vLLM services after Docker Desktop or
+Windows restarts. The CPU service is not immediately ready: loading 15.3 GiB of
+BF16 weights through the Windows bind mount can take several minutes. Wait for
+both health states to become `healthy`.
 
 ## Stop
 
@@ -39,6 +47,13 @@ parent `models` directory is bind-mounted into Docker at `/models`:
 
 ```powershell
 .\scripts\download-models.ps1
+```
+
+To download only the full-weight uncensored CPU model, while excluding the
+GGUF files in that repository:
+
+```powershell
+.\scripts\download-models.ps1 -Model qwen3-8b-heretic
 ```
 
 Use the named preset that selects the repository, tokenizer, context limit, and
@@ -82,7 +97,7 @@ on disk and has no GPU allocation.
 
 Set `VLLM_IMAGE` in `.env` to the previous known-good tag and run
 `.\scripts\upgrade.ps1` again. Downloaded model files remain in the named
-volume.
+`models` directory.
 
 ## Common diagnostics
 
@@ -98,10 +113,11 @@ docker stats --no-stream vllm
 Interpret the results in this order:
 
 1. GPU visible in `nvidia-smi`.
-2. Container running.
-3. Localhost endpoint healthy.
-4. LAN address healthy.
-5. Client behavior.
+2. Containers running.
+3. GPU localhost endpoint healthy on 8000.
+4. CPU localhost endpoint healthy on 8001.
+5. GPU LAN address healthy where required.
+6. Client behavior.
 
 This ordering identifies the responsible layer instead of treating every
 failure as “networking.”

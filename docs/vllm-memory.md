@@ -86,3 +86,25 @@ docker run --rm vllm/vllm-openai:v0.35.0-x86_64-zstd --help
 
 Prefer reducing context length, quantizing the model, or selecting a smaller
 model over relying on OS swap for inference latency.
+
+## CPU 8B service
+
+The CPU service loads `saidutta69/Qwen3-8B-heretic` as full BF16 safetensors.
+The weights use approximately 15.3 GiB before Python, runtime, KV-cache, and
+container overhead. It requires the 24 GB WSL allocation currently configured
+on `xps`; it will not fit reliably alongside the GPU service in the previous
+16 GB allocation.
+
+The initial CPU settings reserve:
+
+- one GiB for KV cache;
+- one active sequence;
+- 4,096 tokens of maximum context;
+- 32-token cache blocks;
+- one logical CPU for the serving framework.
+
+The model remains resident in RAM because vLLM does not normally page model
+weights to swap. Swap is an operating-system safety margin, not a performance
+feature. If the CPU container repeatedly swaps or generation is too slow,
+reduce `VLLM_CPU_MAX_MODEL_LEN`, stop the GPU service when it is not needed, or
+select a smaller full-weight model.

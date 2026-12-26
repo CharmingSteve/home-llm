@@ -3,6 +3,7 @@ param(
         "default-0.6b",
         "coder-abliterated-1.5b",
         "josiefied-abliterated-1.5b",
+        "llama3.2-abliterated-3b",
         "qwen3-heretic-4b",
         "coder-abliterated-0.5b"
     )]
@@ -33,6 +34,12 @@ $presets = @{
         Tokenizer = "/models/inference/josiefied-abliterated-1.5b"
         Context = 2048
         GpuMemory = "0.75"
+    }
+    "llama3.2-abliterated-3b" = @{
+        Model = "/models/inference/llama3.2-abliterated-3b"
+        Tokenizer = "/models/inference/llama3.2-abliterated-3b"
+        Context = 384
+        GpuMemory = "0.78"
     }
     "qwen3-heretic-4b" = @{
         Model = "/models/inference/qwen3-heretic-4b"

@@ -8,7 +8,8 @@ LAN client -> Windows firewall -> WSL2 mirrored networking -> Docker -> vLLM
 
 ## Working configuration
 
-- Docker publishes container port 8000 on host port 8000.
+- Docker publishes the GPU service on host port 8000.
+- The CPU service publishes only on `127.0.0.1:8001`; it is not a LAN listener.
 - `C:\Users\rabis\.wslconfig` uses `networkingMode=mirrored`.
 - `[experimental] hostAddressLoopback=true` allows the mirrored WSL listener to
   receive traffic addressed to the Windows LAN IP.
@@ -19,6 +20,11 @@ LAN client -> Windows firewall -> WSL2 mirrored networking -> Docker -> vLLM
 The host address is currently `192.168.88.218`. Reserve this address in the
 router's DHCP configuration if clients must use a stable IP. A stable DNS name
 such as `xps` is preferable, but depends on router or local DNS configuration.
+
+The CPU 8B Heretic endpoint intentionally has reduced refusal behavior and no
+authentication at the vLLM layer. Keeping it on loopback limits it to local
+WSL/Windows clients. Add authentication and a reviewed firewall rule before
+changing its Compose bind for a LAN client.
 
 ## Rules installed
 

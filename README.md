@@ -1,7 +1,7 @@
 # Home LLM
 
-Reproducible configuration for the local GPU-backed LLM server on the Windows 11
-host `xps`.
+Reproducible configuration for GPU- and CPU-backed vLLM servers on the Windows
+11 host `xps`.
 
 ## Current installation
 
@@ -11,18 +11,23 @@ The live server was inventoried before this repository was created:
 | --- | --- |
 | Host | Windows 11, WSL2, Docker Desktop |
 | GPU | NVIDIA GeForce RTX 3050 Laptop GPU, 4 GiB |
-| vLLM image | `vllm/vllm-openai:v0.35.0-x86_64-zstd` |
-| Model | Qwen2.5 Coder 1.5B Instruct Abliterated AWQ |
-| Context limit | 2,048 tokens |
+| GPU vLLM image | `vllm/vllm-openai:v0.35.0-x86_64-zstd` |
+| GPU model | Qwen2.5 Coder 1.5B Instruct Abliterated AWQ |
+| CPU vLLM image | `vllm/vllm-openai-cpu:v0.35.0-x86_64` |
+| CPU model | `saidutta69/Qwen3-8B-heretic`, full BF16 safetensors |
+| GPU context limit | 2,048 tokens |
+| CPU context limit | 4,096 tokens |
 | GPU memory allocation | 75% of visible GPU memory |
-| API | OpenAI-compatible HTTP at port 8000 |
-| LAN address | `http://192.168.88.218:8000` |
+| GPU API | OpenAI-compatible HTTP on host port 8000 |
+| CPU API | OpenAI-compatible HTTP on `127.0.0.1:8001` |
+| GPU LAN address | `http://192.168.88.218:8000` |
 | Restart behavior | `unless-stopped` |
 
 The original container used a Hugging Face cache bind-mounted from
-`/home/steve/.cache/huggingface`. The Compose project uses a named Docker volume
-so a future deployment does not depend on a particular WSL username. The
-currently running container is not modified merely by adding this repository.
+`/home/steve/.cache/huggingface`. The Compose project uses the repository's
+visible `models` bind mount, so downloaded inference files remain inspectable
+and do not depend on a hidden Docker volume. Adding this repository does not
+modify an already-running container until Compose recreates it.
 
 ## First setup
 
@@ -39,13 +44,24 @@ currently running container is not modified merely by adding this repository.
    .\scripts\install-git-hooks.ps1
    ```
 
-4. Start vLLM:
+4. Start both vLLM services without LiteLLM:
 
    ```powershell
    .\scripts\up.ps1
    ```
 
-The model may take several minutes to download and load on first startup.
+   The equivalent direct Docker Compose command is:
+
+   ```powershell
+   docker compose up -d vllm vllm-cpu
+   ```
+
+The CPU model may take several minutes to load on first startup. Wait for both
+containers to report `healthy`:
+
+```powershell
+docker compose ps
+```
 
 ## Download and switch between models
 
@@ -73,9 +89,25 @@ Available presets:
 | --- | --- | ---: | --- |
 | `coder-abliterated-1.5b` | AWQ | 2,048 | Passes; recommended |
 | `josiefied-abliterated-1.5b` | AWQ | 2,048 | Passes |
+| `llama3.2-abliterated-3b` | AWQ | 384 | General-instruct candidate; test required |
 | `qwen3-heretic-4b` | AWQ | 512 | Fails: no KV-cache memory |
 | `coder-abliterated-0.5b` | AWQ | 2,048 | Passes |
 | `default-0.6b` | BF16 | 4,096 | Passes |
+
+The CPU-only preset is separate from the switchable GPU presets:
+
+| Preset | Format | Context | Runtime |
+| --- | --- | ---: | --- |
+| `qwen3-8b-heretic` | Full BF16 safetensors | 4,096 | vLLM CPU on port 8001 |
+
+The Heretic model is deliberately uncensored/decensored. Its directional
+abliteration reduces refusals, and the model has no meaningful post-download
+safety filter. The downloader excludes the GGUF files that coexist in its
+Hugging Face repository:
+
+```powershell
+.\scripts\download-models.ps1 -Model qwen3-8b-heretic
+```
 
 AWQ presets use regular safetensors and vLLM's normal quantization path.
 GGUF presets are intentionally excluded because they use a different,
@@ -89,7 +121,8 @@ presets with:
 The 4B download is retained for possible future hardware, but
 `switch-model.ps1` rejects it on this host because it leaves no KV-cache blocks.
 Use either 1.5B AWQ preset instead. Only one model is loaded into GPU memory at
-a time.
+a time. The CPU 8B model is loaded separately and does not replace the GPU
+model.
 
 ### vLLM flags used by the presets
 
@@ -107,10 +140,17 @@ when running the downloaded models:
 The 4B preset is tested and blocked because vLLM cannot allocate KV-cache
 blocks on this hardware. That is a hardware limit, not a damaged download.
 
+The CPU service uses BF16 weights, a 4,096-token context, 32-token cache blocks,
+a 1 GiB KV-cache reservation, and one active sequence. It reserves one logical
+CPU for vLLM's serving framework instead of assigning all threads to model
+computation. These settings assume the 24 GB WSL memory and 6 GB WSL swap
+configured on `xps`.
+
 ## Test the server
 
 ```powershell
 Invoke-RestMethod http://xps:8000/v1/models
+Invoke-RestMethod http://127.0.0.1:8001/v1/models
 ```
 
 Or run the repository check:
@@ -132,28 +172,40 @@ Invoke-RestMethod http://xps:8000/v1/chat/completions `
   -Method Post -ContentType "application/json" -Body $body
 ```
 
+The CPU port is bound only to WSL/Windows loopback. Do not publish it to the
+LAN without authentication and an explicit access-control decision.
+
 ## LiteLLM
 
 LiteLLM is an optional gateway in front of vLLM. It adds a stable application
 endpoint and is where model aliases, provider routing, virtual keys, retry
 policy, budgets, and observability can be added later.
 
-Start it with:
+It is included in `compose.yaml` under the `gateway` profile, so it is not
+loaded, pulled into the default startup dependency graph, or started by
+`.\scripts\up.ps1`. The current deployment calls the two vLLM endpoints
+directly. LiteLLM is retained as an optional integration layer for a future
+stable model alias, routing policy, authentication, retries, and budgets. It
+does not execute either model itself.
+
+Start the optional gateway with:
 
 ```powershell
 .\scripts\up.ps1 -Gateway
 ```
 
 Its port is deliberately bound to `127.0.0.1:4000` until authentication is
-configured. See [docs/litellm.md](docs/litellm.md).
+configured. The current LiteLLM configuration routes only to the GPU service;
+the direct CPU endpoint remains on port 8001. See
+[docs/litellm.md](docs/litellm.md).
 
 ## Scripts
 
 | Script | Purpose |
 | --- | --- |
 | `scripts\up.ps1` | Start the configured Compose services; add `-Gateway` to include LiteLLM. |
-| `scripts\health.ps1` | Verify the local or selected LAN model endpoint and list served models. |
-| `scripts\download-models.ps1` | Download all verified AWQ models, or one selected with `-Model`. |
+| `scripts\health.ps1` | Verify both local vLLM endpoints or selected endpoint overrides. |
+| `scripts\download-models.ps1` | Download configured GPU models and the full-weight CPU model. |
 | `scripts\switch-model.ps1` | Edit `.env`, recreate vLLM with a named model preset, and wait for health. |
 | `scripts\upgrade.ps1` | Pull configured images, recreate services, and wait for vLLM health. |
 | `scripts\check-secrets.ps1` | Scan staged Git changes for credential and private-key patterns. |
@@ -176,7 +228,9 @@ Git.
 
 ## Security boundary
 
-The current vLLM endpoint does not require an API key and is reachable on the
-private LAN. Do not expose port 8000 through a router or make the Windows
-network profile Public unless the endpoint has been authenticated and
-documented. Never commit `.env`.
+Neither vLLM endpoint currently requires an API key. The GPU endpoint is
+reachable on the private LAN; the uncensored CPU endpoint is deliberately
+bound to loopback. Do not expose port 8000 or 8001 through a router, do not use
+the Windows Public network profile, and do not expose either model publicly
+unless authentication and access controls are configured and tested. Never
+commit `.env`.

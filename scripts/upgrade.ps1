@@ -20,12 +20,14 @@ Write-Host "Waiting for vLLM health..."
 $attempts = 0
 do {
     Start-Sleep -Seconds 10
-    $status = docker inspect vllm --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' 2>$null
-    $attempts++
-    if ($status -eq "unhealthy" -or $attempts -ge 30) {
-        docker compose logs --tail 100 vllm
-        throw "vLLM failed to become healthy."
+    $statuses = @("vllm", "vllm-cpu") | ForEach-Object {
+        docker inspect $_ --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' 2>$null
     }
-} while ($status -ne "healthy")
+    $attempts++
+    if ($statuses -contains "unhealthy" -or $attempts -ge 90) {
+        docker compose logs --tail 100 vllm vllm-cpu
+        throw "A vLLM service failed to become healthy."
+    }
+} while ($statuses -ne "healthy")
 
 & "$PSScriptRoot\health.ps1"
