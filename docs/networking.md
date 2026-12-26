@@ -9,7 +9,8 @@ LAN client -> Windows firewall -> WSL2 mirrored networking -> Docker -> vLLM
 ## Working configuration
 
 - Docker publishes the GPU service on host port 8000.
-- The CPU service publishes only on `127.0.0.1:8001`; it is not a LAN listener.
+- The CPU service publishes on host port 8001 and requires
+  `VLLM_CPU_API_KEY` as a Bearer token.
 - `C:\Users\rabis\.wslconfig` uses `networkingMode=mirrored`.
 - `[experimental] hostAddressLoopback=true` allows the mirrored WSL listener to
   receive traffic addressed to the Windows LAN IP.
@@ -21,10 +22,9 @@ The host address is currently `192.168.88.218`. Reserve this address in the
 router's DHCP configuration if clients must use a stable IP. A stable DNS name
 such as `xps` is preferable, but depends on router or local DNS configuration.
 
-The CPU 4B abliterated endpoint intentionally has reduced refusal behavior and no
-authentication at the vLLM layer. Keeping it on loopback limits it to local
-WSL/Windows clients. Add authentication and a reviewed firewall rule before
-changing its Compose bind for a LAN client.
+The CPU 4B abliterated endpoint intentionally has reduced refusal behavior.
+LAN access is protected by the CPU-specific Bearer token and Windows firewall
+rules for TCP 8001 on Private networks.
 
 ## Rules installed
 
@@ -32,12 +32,14 @@ These are deliberately named:
 
 - `Copilot-vLLM-LAN-8000`
 - `Copilot-vLLM-LAN-HyperV-8000`
+- `Copilot-vLLM-LAN-8001`
+- `Copilot-vLLM-LAN-HyperV-8001`
 
 Review them with:
 
 ```powershell
-Get-NetFirewallRule -Name Copilot-vLLM-LAN-8000
-Get-NetFirewallHyperVRule -Name Copilot-vLLM-LAN-HyperV-8000
+Get-NetFirewallRule -Name Copilot-vLLM-LAN-8000,Copilot-vLLM-LAN-8001
+Get-NetFirewallHyperVRule -Name Copilot-vLLM-LAN-HyperV-8000,Copilot-vLLM-LAN-HyperV-8001
 Get-NetConnectionProfile
 ```
 

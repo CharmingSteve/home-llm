@@ -64,11 +64,13 @@ services:
       - "32"
       - --kv-cache-memory-bytes
       - ${VLLM_CPU_KV_CACHE_BYTES:-1073741824}
+      - --api-key
+      - ${VLLM_CPU_API_KEY:?Set VLLM_CPU_API_KEY in .env}
     environment:
       HF_HOME: /models/huggingface
       VLLM_CPU_NUM_OF_RESERVED_CPU: "1"
     ports:
-      - "127.0.0.1:${VLLM_CPU_PORT:-8001}:8000"
+      - "${VLLM_CPU_PORT:-8001}:8000"
     ipc: host
     shm_size: 1gb
     volumes:
