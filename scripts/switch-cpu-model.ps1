@@ -66,16 +66,6 @@ do {
     }
 } while ($status -ne "healthy")
 
-$apiKeyLine = Get-Content ".env" |
-    Where-Object { $_ -match '^VLLM_CPU_API_KEY=' } |
-    Select-Object -Last 1
-if (-not $apiKeyLine) {
-    throw "VLLM_CPU_API_KEY is missing from .env."
-}
-$headers = @{
-    Authorization = "Bearer $($apiKeyLine.Substring($apiKeyLine.IndexOf('=') + 1))"
-}
-
-Invoke-RestMethod http://127.0.0.1:8001/v1/models -Headers $headers |
+Invoke-RestMethod http://127.0.0.1:8001/v1/models |
     Select-Object -ExpandProperty data |
     Format-Table id, max_model_len, owned_by -AutoSize

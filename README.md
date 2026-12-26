@@ -19,7 +19,7 @@ The live server was inventoried before this repository was created:
 | CPU context limit | 4,096 tokens |
 | GPU memory allocation | 75% of visible GPU memory |
 | GPU API | OpenAI-compatible HTTP on host port 8000 |
-| CPU API | Authenticated OpenAI-compatible HTTP on host port 8001 |
+| CPU API | OpenAI-compatible HTTP on host port 8001 |
 | GPU LAN address | `http://192.168.88.218:8000` |
 | CPU LAN address | `http://192.168.88.218:8001` |
 | Restart behavior | `unless-stopped` |
@@ -38,8 +38,7 @@ modify an already-running container until Compose recreates it.
    Copy-Item .env.example .env
    ```
 
-2. Put the Hugging Face token and a long random `VLLM_CPU_API_KEY` in `.env`.
-   The file is ignored by Git.
+2. Put the Hugging Face token in `.env`. The file is ignored by Git.
 3. Install the secret-checking Git hook:
 
    ```powershell
@@ -250,13 +249,11 @@ caches across the network: model loading would become network I/O bound.
    ```powershell
    docker compose ps
    Invoke-RestMethod http://192.168.88.218:8001/health
-   Invoke-RestMethod http://192.168.88.218:8001/v1/models `
-     -Headers @{ Authorization = "Bearer $env:VLLM_CPU_API_KEY" }
+   Invoke-RestMethod http://192.168.88.218:8001/v1/models
    ```
 
-7. Keep the CPU port on the Private LAN with Bearer authentication. A
-   higher-level gateway such as LiteLLM can route applications to multiple
-   hosts after each endpoint is healthy and secured.
+7. Keep port 8001 on the Private LAN. It intentionally behaves like the GPU
+   endpoint on port 8000 and does not require a separate API key.
 
 The model files are reusable across hosts if copied to the same relative
 `models\inference\qwen3-4b-abliterated-v2` path. The `home-llm_vllm-cpu-cache` volume
@@ -267,8 +264,7 @@ image, architecture, model, and vLLM compilation path.
 
 ```powershell
 Invoke-RestMethod http://xps:8000/v1/models
-Invoke-RestMethod http://192.168.88.218:8001/v1/models `
-  -Headers @{ Authorization = "Bearer $env:VLLM_CPU_API_KEY" }
+Invoke-RestMethod http://192.168.88.218:8001/v1/models
 ```
 
 Or run the repository check:
@@ -291,8 +287,8 @@ Invoke-RestMethod http://xps:8000/v1/chat/completions `
 ```
 
 The CPU service is published on the private LAN at
-`http://192.168.88.218:8001` and requires the Bearer token from
-`VLLM_CPU_API_KEY`. Do not expose port 8001 through a router.
+`http://192.168.88.218:8001` with the same OpenAI-compatible, unauthenticated
+behavior as the GPU endpoint. Do not expose port 8001 through a router.
 
 ## LiteLLM
 
@@ -315,7 +311,7 @@ Start the optional gateway with:
 
 Its port is deliberately bound to `127.0.0.1:4000` until authentication is
 configured. The current LiteLLM configuration routes only to the GPU service;
-the authenticated direct CPU endpoint remains on port 8001. See
+the direct CPU endpoint remains on port 8001. See
 [docs/litellm.md](docs/litellm.md).
 
 ## Scripts
@@ -348,10 +344,8 @@ Git.
 
 ## Security boundary
 
-The CPU endpoint is reachable on the private LAN only with
-`VLLM_CPU_API_KEY`; unauthenticated requests are rejected. The older GPU
-endpoint remains unauthenticated because this change preserves its existing
-deployment. Do not expose port 8000 or 8001 through a router, do not use the
-Windows Public network profile, and do not expose either model publicly
-without a reviewed authentication and access-control policy. Never commit
-`.env`.
+Both vLLM endpoints are reachable on the private LAN without API-key
+authentication, matching the existing GPU deployment. Do not expose port 8000
+or 8001 through a router, do not make the Windows network profile Public, and
+do not expose either model publicly without a reviewed authentication and
+access-control policy. Never commit `.env`.

@@ -29,8 +29,8 @@ docker compose up -d vllm vllm-cpu
 ```
 
 The current home deployment does not need a gateway because clients can call
-the OpenAI-compatible GPU endpoint at port 8000 and the authenticated CPU
-endpoint at port 8001 directly. Retaining the profile documents a possible next
+the OpenAI-compatible GPU endpoint at port 8000 and the matching CPU endpoint
+at port 8001 directly. Retaining the profile documents a possible next
 step without adding an unused authenticated proxy, alias configuration, and
 failure-routing policy to the critical path.
 
