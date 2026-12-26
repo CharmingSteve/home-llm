@@ -28,6 +28,7 @@ services:
     gpus: all
     volumes:
       - ./models:/models
+      - vllm-cache:/root/.cache/vllm
     restart: unless-stopped
     healthcheck:
       test:
@@ -50,6 +51,8 @@ services:
       - ${VLLM_CPU_TOKENIZER:-/models/inference/qwen3-8b-heretic}
       - --dtype
       - bfloat16
+      - --chat-template
+      - /app/config/qwen3-chat-template.jinja
       - --max-model-len
       - ${VLLM_CPU_MAX_MODEL_LEN:-4096}
       - --max-num-seqs
@@ -67,6 +70,8 @@ services:
     shm_size: 1gb
     volumes:
       - ./models:/models
+      - ./config:/app/config:ro
+      - vllm-cpu-cache:/root/.cache/vllm
     restart: unless-stopped
     healthcheck:
       test:
@@ -99,3 +104,7 @@ services:
       vllm:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  vllm-cache:
+  vllm-cpu-cache:

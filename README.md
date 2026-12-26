@@ -63,6 +63,13 @@ containers to report `healthy`:
 docker compose ps
 ```
 
+The visible `models` bind mount stores the downloaded weights and Hugging Face
+metadata on the Windows drive. Separate named Docker volumes persist vLLM's
+compiled graph/model metadata caches for the GPU and CPU services. Reboots and
+container recreation therefore do not discard the expensive CPU warmup. Do not
+use `docker compose down -v` during routine maintenance; that command would
+delete those compiled-cache volumes.
+
 ## Download and switch between models
 
 Every model is downloaded as ordinary files into its own visible, Git-ignored
@@ -145,6 +152,11 @@ a 1 GiB KV-cache reservation, and one active sequence. It reserves one logical
 CPU for vLLM's serving framework instead of assigning all threads to model
 computation. These settings assume the 24 GB WSL memory and 6 GB WSL swap
 configured on `xps`.
+
+The Heretic repository does not include the Qwen3 chat template in its
+`tokenizer_config.json`. Compose therefore mounts the repository's official
+Qwen3 template and passes it with `--chat-template`, which is required for
+OpenAI-compatible `/v1/chat/completions` requests.
 
 ## Test the server
 

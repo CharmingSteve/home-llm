@@ -36,8 +36,9 @@ docker compose down
 ```
 
 The visible `models` bind mount is not deleted by `docker compose down -v`.
-Avoid `down -v` during routine work anyway because it removes any unrelated
-Compose-managed volumes.
+Avoid `down -v` during routine work because it also removes the named
+`vllm-cache` and `vllm-cpu-cache` volumes. Those volumes retain compiled graphs
+and model metadata that make restarts and container recreation faster.
 
 ## Model cache and switching
 

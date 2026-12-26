@@ -24,7 +24,7 @@ do {
         docker inspect $_ --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' 2>$null
     }
     $attempts++
-    if ($statuses -contains "unhealthy" -or $attempts -ge 90) {
+    if ($statuses -contains "unhealthy" -or $attempts -ge 180) {
         docker compose logs --tail 100 vllm vllm-cpu
         throw "A vLLM service failed to become healthy."
     }
