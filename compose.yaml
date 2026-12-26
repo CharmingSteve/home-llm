@@ -54,6 +54,8 @@ services:
       - --enforce-eager
       - --chat-template
       - /app/config/qwen3-chat-template.jinja
+      - --default-chat-template-kwargs
+      - '{"enable_thinking":false}'
       - --max-model-len
       - ${VLLM_CPU_MAX_MODEL_LEN:-4096}
       - --max-num-seqs

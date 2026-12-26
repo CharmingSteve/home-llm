@@ -198,6 +198,11 @@ The abliterated repository does not include the Qwen3 chat template in its
 Qwen3 template and passes it with `--chat-template`, which is required for
 OpenAI-compatible `/v1/chat/completions` requests.
 
+The CPU service defaults `enable_thinking` to false. This avoids spending CPU
+tokens on hidden reasoning for ordinary interactive chat and keeps generation
+latency predictable. A client can override the template default per request
+when explicit thinking mode is desired.
+
 ## Add another CPU laptop
 
 Each CPU host runs its own `vllm-cpu` container and owns its own model
